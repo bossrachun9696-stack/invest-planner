@@ -12,6 +12,8 @@
 <link rel="icon" href="icons/favicon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="nm-login.css">
+<script src="nm-login.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -165,6 +167,10 @@ mark{background:var(--yd);color:var(--y);border-radius:3px;padding:0 2px}
 #acctMenu[hidden]{display:none}
 #remoteBar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:55;background:var(--pn2);border:1px solid var(--c);border-radius:12px;padding:8px 10px;display:flex;gap:10px;align-items:center;max-width:94vw}
 #remoteBar[hidden]{display:none}
+#ivpGate.nm-auth .glogo{display:none}
+#ivpGate .warn.ok{background:#e3f6ea;border-color:#9bd3ad;color:#1d6b3a}
+#ivpGate.nm-auth:is([data-v=login],[data-v=signup],[data-v=forgot]) #gBody>h2{display:none}
+#ivpGate.nm-auth #gBody .btns .btn:not(.pri){background:none;border:0;color:#2f7bff;box-shadow:none}
 </style>
 </head>
 <body>
@@ -1148,6 +1154,12 @@ renderEditors();update();showTab(S.tab||'calc');liveRestart();
   const gate = $('ivpGate');
   function view(name, html) { gate.classList.remove('off'); $('gBody').innerHTML = html; gate.dataset.v = name; }
   function hideGate() { gate.classList.add('off'); }
+  if (window.NMLogin) NMLogin({
+    root: gate, card: gate.querySelector('.gcard'),
+    mode: () => gate.dataset.v,
+    toSignup: () => viewSignup(), toLogin: () => viewLogin(),
+    titles: { login: ['ยินดีต้อนรับ', 'เข้าสู่ระบบแผนลงทุน'], signup: ['สร้างบัญชี', 'บัญชีเดียวกับ DarkChat ใช้ได้ทุกแอป'], forgot: ['ลืมรหัสผ่าน', 'ใช้รหัสกู้คืนที่ตั้งไว้'] }
+  });
   function viewLoading(t) { view('load', `<p class="note" style="text-align:center;margin:20px 0">${esc(t || 'กำลังโหลด…')}</p>`); }
   function viewLogin(msg) {
     view('login', `<h2>เข้าสู่ระบบ</h2><p class="note">ใช้อีเมลและรหัสผ่านเดียวกับ DarkChat · ข้อมูลแผนจะซิงก์ทุกเครื่องที่เข้าบัญชีนี้</p>
@@ -1155,7 +1167,7 @@ renderEditors();update();showTab(S.tab||'calc');liveRestart();
       <label class="f"><span>รหัสผ่าน</span><input type="password" id="gPass" autocomplete="current-password" required></label>
       <div class="warn" id="gErr" ${msg ? '' : 'hidden'}>${esc(msg || '')}</div>
       <button class="btn pri" type="submit" id="gGo">เข้าสู่ระบบ</button></form>
-      <div class="btns" style="justify-content:space-between"><button class="btn" type="button" data-g="forgot">ลืมรหัสผ่าน</button><a class="btn" href="${CFG.dc}" target="_blank" rel="noopener">ยังไม่มีบัญชี? สมัครใน DarkChat</a></div>`);
+      <div class="btns" style="justify-content:center"><button class="btn" type="button" data-g="forgot">ลืมรหัสผ่าน?</button></div>`);
     $('gEmail').value = lsGet('ivp-last-email') || '';
     $('gLogin').onsubmit = async (e) => {
       e.preventDefault();
@@ -1166,6 +1178,41 @@ renderEditors();update();showTab(S.tab||'calc');liveRestart();
       if (error) { $('gErr').textContent = thErr(error); $('gErr').hidden = false; return; }
       lsSet('ivp-last-email', em);
       start();
+    };
+  }
+  function viewSignup(msg) {
+    view('signup', `<h2>สมัครสมาชิก</h2>
+      <form id="gSign" class="gform"><label class="f"><span>ชื่อผู้ใช้</span><input type="text" id="sName" autocomplete="username" maxlength="24" required placeholder="เช่น dark_user"></label>
+      <label class="f"><span>อีเมล</span><input type="text" id="sEmail" inputmode="email" autocomplete="email" required></label>
+      <label class="f"><span>รหัสผ่าน (อย่างน้อย 6 ตัว)</span><input type="password" id="sPass" autocomplete="new-password" minlength="6" required></label>
+      <label class="f"><span>ยืนยันรหัสผ่าน</span><input type="password" id="sPass2" autocomplete="new-password" minlength="6" required></label>
+      <label class="f"><span>รหัสกู้คืน (ไว้ใช้ตอนลืมรหัสผ่าน · อย่างน้อย 6 ตัว)</span><input type="text" id="sRec" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" required placeholder="จดเก็บไว้ ใช้ร่วมกับ DarkChat"></label>
+      <div class="warn" id="sErr" ${msg ? '' : 'hidden'}>${esc(msg || '')}</div>
+      <button class="btn pri" type="submit" id="sGo">สมัครสมาชิก</button></form>`);
+    $('gSign').onsubmit = async (e) => {
+      e.preventDefault();
+      const fail = (t) => { $('sErr').textContent = t; $('sErr').hidden = false; };
+      const name = $('sName').value.trim(), em = $('sEmail').value.trim().toLowerCase(), pw = $('sPass').value, rec = $('sRec').value.trim();
+      if (!name) return fail('กรอกชื่อผู้ใช้');
+      if (!/^\S+@\S+\.\S+$/.test(em)) return fail('กรอกอีเมลให้ถูกรูปแบบ');
+      if (pw.length < 6) return fail('รหัสผ่านอย่างน้อย 6 ตัว');
+      if (pw !== $('sPass2').value) return fail('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+      if (rec.length < 6) return fail('รหัสกู้คืนอย่างน้อย 6 ตัว (ไว้ใช้ตอนลืมรหัสผ่าน)');
+      // เก็บไว้ตั้งให้หลังยืนยันอีเมล (คีย์เดียวกับ DarkChat · เปิด DarkChat ครั้งแรกจะตั้งให้)
+      lsSet('darkchat_rec_pending', JSON.stringify({ email: em, code: rec }));
+      $('sGo').disabled = true; $('sErr').hidden = true;
+      const { data, error } = await sb.auth.signUp({ email: em, password: pw,
+        options: { emailRedirectTo: location.href.split('#')[0], data: { username: name, avatar: '' } } });
+      $('sGo').disabled = false;
+      if (error) return fail(thErr(error));
+      if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return fail('อีเมลนี้มีบัญชีอยู่แล้ว เข้าสู่ระบบได้เลย');
+      lsSet('ivp-last-email', em);
+      if (data && data.session) {
+        try { const r = await sb.rpc('acct_set_recovery', { p_code: rec }); if (!r.error) localStorage.removeItem('darkchat_rec_pending'); } catch (x) {}
+        return start();
+      }
+      viewLogin('สมัครแล้ว ส่งลิงก์ยืนยันไปที่ ' + em + ' กดลิงก์ในอีเมลก่อน แล้วค่อยเข้าสู่ระบบ (ถ้าไม่เห็น ดูในจดหมายขยะ)');
+      const er = $('gErr'); if (er) er.classList.add('ok');
     };
   }
   function viewForgot() {
@@ -1203,6 +1250,7 @@ renderEditors();update();showTab(S.tab||'calc');liveRestart();
     const g = b.dataset.g;
     if (g === 'forgot') viewForgot();
     else if (g === 'login') viewLogin();
+    else if (g === 'signup') viewSignup();
     else if (g === 'retry') start();
     else if (g === 'logout') { await sb.auth.signOut({ scope: 'local' }); location.reload(); }
     else if (g === 'export') {
